@@ -96,9 +96,12 @@ var cSettings: [CSetting] = [
 	.define("MAX_NAME_SIZE", to: "32"),
 	.define("MAX_NAME_COUNT", to: "10000"),
 
-	// SSH transport (exec-based, uses system ssh command)
+	// SSH：macOS 可走 exec；iOS 禁止 fork，必须用 libssh2
 	.define("GIT_SSH", to: "1", .when(platforms: [.macOS, .iOS, .linux, .android])),
-	.define("GIT_SSH_EXEC", to: "1", .when(platforms: [.macOS, .iOS, .linux, .android])),
+	.define("GIT_SSH_EXEC", to: "1", .when(platforms: [.macOS, .linux, .android])),
+	.define("GIT_SSH_LIBSSH2", to: "1", .when(platforms: [.iOS])),
+	.define("GIT_SSH_LIBSSH2_MEMORY_CREDENTIALS", to: "1", .when(platforms: [.iOS])),
+	.headerSearchPath("deps/libssh2", .when(platforms: [.iOS])),
 
 	// HTTP configuration
 	.define("GIT_HTTPS", to: "1"),
@@ -228,12 +231,25 @@ var linkerSettings: [LinkerSetting] = []
 
 let package = Package(
 	name: "libgit2",
+	platforms: [
+		.iOS(.v13),
+		.macOS(.v10_15),
+		.tvOS(.v13),
+		.watchOS(.v6),
+	],
 	products: [
 		.library(name: "libgit2", targets: ["libgit2"])
+	],
+	dependencies: [
+		.package(path: "../BinaryDeps"),
 	],
 	targets: [
 		.target(
 			name: "libgit2",
+			dependencies: [
+				.product(name: "libssh2", package: "BinaryDeps"),
+				.product(name: "openssl", package: "BinaryDeps"),
+			],
 			path: ".",
 			exclude: excludedPaths,
 			sources: [
